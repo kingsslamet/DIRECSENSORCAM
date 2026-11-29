@@ -114,7 +114,21 @@
         android:background="#66000000"
         android:orientation="vertical"
         android:padding="10dp">
+<TextView
+            android:id="@+id/txtZoom"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Zoom: 1.0x"
+            android:textColor="#00E676"
+            android:textSize="12sp" />
 
+        <SeekBar
+            android:id="@+id/seekZoom"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="50"
+            android:min="10"
+            android:progress="10" />
         <TextView
             android:id="@+id/txtStrength"
             android:layout_width="wrap_content"
