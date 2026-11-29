@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.ImageFormat
 import android.graphics.Matrix
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.*
@@ -33,6 +34,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
+import java.util.Locale
 import kotlin.math.min
 
 class MainActivity : AppCompatActivity() {
@@ -60,6 +62,9 @@ class MainActivity : AppCompatActivity() {
     private val toneNames = listOf("NETRAL", "NATURE GREEN", "FILM WARM", "TEAL ORANGE")
     private var toneIndex = 0
     private var toneStrength = 0.70f
+
+    private var currentZoom = 1.0f
+    private var activeArraySize: Rect? = null
 
     private var currentIso = 200
     private var currentShutterDiv = 60
@@ -249,6 +254,17 @@ class MainActivity : AppCompatActivity() {
             updateCamera()
         }
 
+        val txtZoom = findViewById<TextView>(R.id.txtZoom)
+        findViewById<SeekBar>(R.id.seekZoom).setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                currentZoom = (p.coerceAtLeast(10)) / 10f
+                txtZoom.text = String.format(Locale.US, "Zoom: %.1fx", currentZoom)
+                updateCamera()
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+
         val txtStrength = findViewById<TextView>(R.id.txtStrength)
         findViewById<SeekBar>(R.id.seekStrength).setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
@@ -320,6 +336,7 @@ class MainActivity : AppCompatActivity() {
 
         val characteristics = cameraManager.getCameraCharacteristics(camId)
         sensorOrientation = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+        activeArraySize = characteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
 
         val map = characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
         val jpegSizes = map?.getOutputSizes(ImageFormat.JPEG)
@@ -409,6 +426,20 @@ class MainActivity : AppCompatActivity() {
     private fun applyIspSettings(builder: CaptureRequest.Builder) {
         builder.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
         builder.set(CaptureRequest.LENS_FOCUS_DISTANCE, 0.0f)
+
+        activeArraySize?.let { rect ->
+            val centerX = rect.width() / 2
+            val centerY = rect.height() / 2
+            val deltaX = (rect.width() / (2f * currentZoom)).toInt()
+            val deltaY = (rect.height() / (2f * currentZoom)).toInt()
+            val cropRect = Rect(
+                centerX - deltaX,
+                centerY - deltaY,
+                centerX + deltaX,
+                centerY + deltaY
+            )
+            builder.set(CaptureRequest.SCALER_CROP_REGION, cropRect)
+        }
 
         builder.set(
             CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
@@ -563,12 +594,12 @@ class MainActivity : AppCompatActivity() {
         isProcessingPeaking = false
         backgroundThread = HandlerThread("CamBg").also { it.start() }
         backgroundHandler = Handler(backgroundThread!!.looper)
-        
+
         if (peakingMode != 3) {
             focusPeakingOverlay.visibility = View.VISIBLE
             focusPeakingOverlay.isPeakingEnabled = true
         }
-        
+
         if (textureView.isAvailable) {
             configureTransform(textureView.width, textureView.height)
             checkPermissionsAndOpen()
