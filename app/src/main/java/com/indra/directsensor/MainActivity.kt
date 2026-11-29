@@ -19,12 +19,14 @@ import android.media.ImageReader
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.Bundle
+import android.os.CountDownTimer
 import android.os.Environment
 import android.os.Handler
 import android.os.HandlerThread
 import android.provider.MediaStore
 import android.util.Rational
 import android.util.Size
+import android.view.KeyEvent
 import android.view.Surface
 import android.view.TextureView
 import android.view.View
@@ -41,6 +43,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var textureView: TextureView
     private lateinit var focusPeakingOverlay: FocusPeakingOverlay
+    private lateinit var txtCountdown: TextView
     private lateinit var cameraManager: CameraManager
     private var cameraDevice: CameraDevice? = null
     private var captureSession: CameraCaptureSession? = null
@@ -58,6 +61,11 @@ class MainActivity : AppCompatActivity() {
     // 0 = ON (Sedang), 1 = TINGGI, 2 = KETAT, 3 = OFF
     private var peakingMode = 0
     private var isProcessingPeaking = false
+
+    // Timer: 0 detik (OFF), 3 detik, 10 detik
+    private val timerOptions = listOf(0, 3, 10)
+    private var timerIndex = 0
+    private var activeTimer: CountDownTimer? = null
 
     private val toneNames = listOf("NETRAL", "NATURE GREEN", "FILM WARM", "TEAL ORANGE")
     private var toneIndex = 0
@@ -83,6 +91,7 @@ class MainActivity : AppCompatActivity() {
         cameraManager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
         textureView = findViewById(R.id.textureView)
         focusPeakingOverlay = findViewById(R.id.focusPeakingOverlay)
+        txtCountdown = findViewById(R.id.txtCountdown)
 
         setupUi()
 
@@ -179,6 +188,7 @@ class MainActivity : AppCompatActivity() {
     private fun setupUi() {
         val btnRotate = findViewById<Button>(R.id.btnRotate)
         val btnPeaking = findViewById<Button>(R.id.btnPeaking)
+        val btnTimer = findViewById<Button>(R.id.btnTimer)
         val btnFlip = findViewById<Button>(R.id.btnFlip)
         val btnEis = findViewById<Button>(R.id.btnEis)
         val btnLsc = findViewById<Button>(R.id.btnLsc)
@@ -228,6 +238,13 @@ class MainActivity : AppCompatActivity() {
                     btnPeaking.text = "PEAK: OFF"
                 }
             }
+        }
+
+        btnTimer.setOnClickListener {
+            cancelActiveTimer()
+            timerIndex = (timerIndex + 1) % timerOptions.size
+            val sec = timerOptions[timerIndex]
+            btnTimer.text = if (sec == 0) "TIMER: OFF" else "TIMER: ${sec}s"
         }
 
         btnFlip.setOnClickListener {
@@ -310,11 +327,65 @@ class MainActivity : AppCompatActivity() {
         })
 
         btnPhoto.setOnClickListener {
-            takePhoto()
+            triggerPhotoWithTimer()
         }
 
         btnRecord.setOnClickListener {
             if (!isRecording) startRecording(btnRecord) else stopRecording(btnRecord)
+        }
+    }
+
+    private fun triggerPhotoWithTimer() {
+        // Jika timer sedang berjalan lalu tombol ditekan lagi, batalkan timer
+        if (activeTimer != null) {
+            cancelActiveTimer()
+            Toast.makeText(this, "Timer dibatalkan", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val delaySeconds = timerOptions[timerIndex]
+        if (delaySeconds == 0) {
+            takePhoto()
+            return
+        }
+
+        txtCountdown.visibility = View.VISIBLE
+        txtCountdown.text = delaySeconds.toString()
+
+        activeTimer = object : CountDownTimer(delaySeconds * 1000L, 1000L) {
+            override fun onTick(millisUntilFinished: Long) {
+                val secLeft = ((millisUntilFinished + 999L) / 1000L).toInt()
+                txtCountdown.text = secLeft.toString()
+            }
+
+            override fun onFinish() {
+                txtCountdown.visibility = View.GONE
+                activeTimer = null
+                takePhoto()
+            }
+        }.start()
+    }
+
+    private fun cancelActiveTimer() {
+        activeTimer?.cancel()
+        activeTimer = null
+        txtCountdown.visibility = View.GONE
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        return when (keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP,
+            KeyEvent.KEYCODE_CAMERA,
+            KeyEvent.KEYCODE_ENTER -> {
+                triggerPhotoWithTimer()
+                true
+            }
+            KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                val btnRecord = findViewById<Button>(R.id.btnRecord)
+                if (!isRecording) startRecording(btnRecord) else stopRecording(btnRecord)
+                true
+            }
+            else -> super.onKeyDown(keyCode, event)
         }
     }
 
@@ -607,6 +678,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        cancelActiveTimer()
         isProcessingPeaking = false
         cameraDevice?.close()
         imageReader?.close()
