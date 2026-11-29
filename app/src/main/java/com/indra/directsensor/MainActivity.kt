@@ -37,6 +37,7 @@ import kotlin.math.min
 class MainActivity : AppCompatActivity() {
 
     private lateinit var textureView: TextureView
+    private lateinit var focusPeakingOverlay: FocusPeakingOverlay
     private lateinit var cameraManager: CameraManager
     private var cameraDevice: CameraDevice? = null
     private var captureSession: CameraCaptureSession? = null
@@ -50,6 +51,10 @@ class MainActivity : AppCompatActivity() {
     private var isFlipOn = true
     private var isEisOn = true
     private var isLscOn = true
+
+    // 0 = ON (Sedang), 1 = TINGGI, 2 = KETAT, 3 = OFF
+    private var peakingMode = 0
+    private var isProcessingPeaking = false
 
     private val toneNames = listOf("NETRAL", "NATURE GREEN", "FILM WARM", "TEAL ORANGE")
     private var toneIndex = 0
@@ -71,6 +76,7 @@ class MainActivity : AppCompatActivity() {
 
         cameraManager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
         textureView = findViewById(R.id.textureView)
+        focusPeakingOverlay = findViewById(R.id.focusPeakingOverlay)
 
         setupUi()
 
@@ -83,7 +89,27 @@ class MainActivity : AppCompatActivity() {
                 configureTransform(w, h)
             }
             override fun onSurfaceTextureDestroyed(st: SurfaceTexture) = true
-            override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+            override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
+                processFocusPeakingFrame()
+            }
+        }
+    }
+
+    private fun processFocusPeakingFrame() {
+        if (!focusPeakingOverlay.isPeakingEnabled || isProcessingPeaking) return
+        val handler = backgroundHandler ?: return
+
+        // Ambil gambar ukuran kecil (320x240) dari preview agar super ringan & anti-lag
+        val smallBitmap = textureView.getBitmap(320, 240) ?: return
+        isProcessingPeaking = true
+
+        handler.post {
+            try {
+                focusPeakingOverlay.updateFrame(smallBitmap)
+            } finally {
+                smallBitmap.recycle()
+                isProcessingPeaking = false
+            }
         }
     }
 
@@ -143,6 +169,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupUi() {
         val btnRotate = findViewById<Button>(R.id.btnRotate)
+        val btnPeaking = findViewById<Button>(R.id.btnPeaking)
         val btnFlip = findViewById<Button>(R.id.btnFlip)
         val btnEis = findViewById<Button>(R.id.btnEis)
         val btnLsc = findViewById<Button>(R.id.btnLsc)
@@ -162,6 +189,32 @@ class MainActivity : AppCompatActivity() {
             textureView.postDelayed({
                 configureTransform(textureView.width, textureView.height)
             }, 150)
+        }
+
+        btnPeaking.setOnClickListener {
+            peakingMode = (peakingMode + 1) % 4
+            when (peakingMode) {
+                0 -> {
+                    focusPeakingOverlay.isPeakingEnabled = true
+                    focusPeakingOverlay.threshold = 45
+                    btnPeaking.text = "PEAK: ON"
+                }
+                1 -> {
+                    focusPeakingOverlay.isPeakingEnabled = true
+                    focusPeakingOverlay.threshold = 28
+                    btnPeaking.text = "PEAK: TINGGI"
+                }
+                2 -> {
+                    focusPeakingOverlay.isPeakingEnabled = true
+                    focusPeakingOverlay.threshold = 75
+                    btnPeaking.text = "PEAK: KETAT"
+                }
+                3 -> {
+                    focusPeakingOverlay.isPeakingEnabled = false
+                    btnPeaking.text = "PEAK: OFF"
+                    focusPeakingOverlay.postInvalidate()
+                }
+            }
         }
 
         btnFlip.setOnClickListener {
