@@ -16,16 +16,17 @@ class FocusPeakingOverlay @JvmOverloads constructor(
     private var peakingBitmap: Bitmap? = null
     private val destRect = Rect()
 
-    // Sensitivitas garis merah: 45 cukup ideal (makin kecil makin banyak merah, makin besar makin ketat)
     var threshold: Int = 45
     var isPeakingEnabled: Boolean = true
 
+    fun clearPeaking() {
+        peakingBitmap = null
+        postInvalidate()
+    }
+
     fun updateFrame(sourceBitmap: Bitmap) {
         if (!isPeakingEnabled) {
-            if (peakingBitmap != null) {
-                peakingBitmap = null
-                postInvalidate()
-            }
+            clearPeaking()
             return
         }
 
@@ -35,7 +36,7 @@ class FocusPeakingOverlay @JvmOverloads constructor(
         sourceBitmap.getPixels(pixels, 0, w, 0, 0, w, h)
 
         val outPixels = IntArray(w * h)
-        val peakColor = 0xFFFF1744.toInt() // Merah menyala ala Olympus OM-D
+        val peakColor = 0xFFFF1744.toInt()
 
         for (y in 1 until h - 1) {
             val row = y * w
