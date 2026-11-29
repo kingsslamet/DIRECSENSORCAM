@@ -560,8 +560,15 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        isProcessingPeaking = false
         backgroundThread = HandlerThread("CamBg").also { it.start() }
         backgroundHandler = Handler(backgroundThread!!.looper)
+        
+        if (peakingMode != 3) {
+            focusPeakingOverlay.visibility = View.VISIBLE
+            focusPeakingOverlay.isPeakingEnabled = true
+        }
+        
         if (textureView.isAvailable) {
             configureTransform(textureView.width, textureView.height)
             checkPermissionsAndOpen()
@@ -569,6 +576,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        isProcessingPeaking = false
         cameraDevice?.close()
         imageReader?.close()
         backgroundThread?.quitSafely()
