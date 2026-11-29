@@ -26,6 +26,7 @@ import android.util.Rational
 import android.util.Size
 import android.view.Surface
 import android.view.TextureView
+import android.view.View
 import android.widget.Button
 import android.widget.SeekBar
 import android.widget.TextView
@@ -99,13 +100,16 @@ class MainActivity : AppCompatActivity() {
         if (!focusPeakingOverlay.isPeakingEnabled || isProcessingPeaking) return
         val handler = backgroundHandler ?: return
 
-        // Ambil gambar ukuran kecil (320x240) dari preview agar super ringan & anti-lag
         val smallBitmap = textureView.getBitmap(320, 240) ?: return
         isProcessingPeaking = true
 
         handler.post {
             try {
-                focusPeakingOverlay.updateFrame(smallBitmap)
+                if (focusPeakingOverlay.isPeakingEnabled) {
+                    focusPeakingOverlay.updateFrame(smallBitmap)
+                } else {
+                    focusPeakingOverlay.clearPeaking()
+                }
             } finally {
                 smallBitmap.recycle()
                 isProcessingPeaking = false
@@ -195,24 +199,28 @@ class MainActivity : AppCompatActivity() {
             peakingMode = (peakingMode + 1) % 4
             when (peakingMode) {
                 0 -> {
+                    focusPeakingOverlay.visibility = View.VISIBLE
                     focusPeakingOverlay.isPeakingEnabled = true
                     focusPeakingOverlay.threshold = 45
                     btnPeaking.text = "PEAK: ON"
                 }
                 1 -> {
+                    focusPeakingOverlay.visibility = View.VISIBLE
                     focusPeakingOverlay.isPeakingEnabled = true
                     focusPeakingOverlay.threshold = 28
                     btnPeaking.text = "PEAK: TINGGI"
                 }
                 2 -> {
+                    focusPeakingOverlay.visibility = View.VISIBLE
                     focusPeakingOverlay.isPeakingEnabled = true
                     focusPeakingOverlay.threshold = 75
                     btnPeaking.text = "PEAK: KETAT"
                 }
                 3 -> {
                     focusPeakingOverlay.isPeakingEnabled = false
+                    focusPeakingOverlay.clearPeaking()
+                    focusPeakingOverlay.visibility = View.GONE
                     btnPeaking.text = "PEAK: OFF"
-                    focusPeakingOverlay.postInvalidate()
                 }
             }
         }
