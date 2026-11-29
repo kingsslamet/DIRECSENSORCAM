@@ -70,6 +70,14 @@
                 android:textSize="11sp" />
 
             <Button
+                android:id="@+id/btnBtMode"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:layout_marginEnd="6dp"
+                android:text="BT: FOTO"
+                android:textSize="11sp" />
+
+            <Button
                 android:id="@+id/btnFlip"
                 android:layout_width="wrap_content"
                 android:layout_height="38dp"
