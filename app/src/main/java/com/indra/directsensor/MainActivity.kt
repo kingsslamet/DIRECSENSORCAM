@@ -68,6 +68,9 @@ class MainActivity : AppCompatActivity() {
     private var timerIndex = 0
     private var activeTimer: CountDownTimer? = null
 
+    // Mode Remote Bluetooth: false = FOTO, true = VIDEO
+    private var isBtVideoMode = false
+
     private val toneNames = listOf("NETRAL", "NATURE GREEN", "FILM WARM", "TEAL ORANGE")
     private var toneIndex = 0
     private var toneStrength = 0.70f
@@ -191,6 +194,7 @@ class MainActivity : AppCompatActivity() {
         val btnRotate = findViewById<Button>(R.id.btnRotate)
         val btnPeaking = findViewById<Button>(R.id.btnPeaking)
         val btnTimer = findViewById<Button>(R.id.btnTimer)
+        val btnBtMode = findViewById<Button>(R.id.btnBtMode)
         val btnFlip = findViewById<Button>(R.id.btnFlip)
         val btnEis = findViewById<Button>(R.id.btnEis)
         val btnLsc = findViewById<Button>(R.id.btnLsc)
@@ -246,7 +250,12 @@ class MainActivity : AppCompatActivity() {
             cancelActiveTimer()
             timerIndex = (timerIndex + 1) % timerOptions.size
             val sec = timerOptions[timerIndex]
-            btnTimer.text = if (sec == 0) "TIMER: OFF" else "TIMER: ${sec}s"
+            btnTimer.text = if (sec == 0) "TIMER: OFF" else "TIMER: \${sec}s"
+        }
+
+        btnBtMode.setOnClickListener {
+            isBtVideoMode = !isBtVideoMode
+            btnBtMode.text = if (isBtVideoMode) "BT: VIDEO" else "BT: FOTO"
         }
 
         btnFlip.setOnClickListener {
@@ -269,7 +278,7 @@ class MainActivity : AppCompatActivity() {
 
         btnTone.setOnClickListener {
             toneIndex = (toneIndex + 1) % toneNames.size
-            btnTone.text = "TONE: ${toneNames[toneIndex]}"
+            btnTone.text = "TONE: \${toneNames[toneIndex]}"
             updateCamera()
         }
 
@@ -288,7 +297,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<SeekBar>(R.id.seekStrength).setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
                 toneStrength = p / 100f
-                txtStrength.text = "Kuat Tone: $p%"
+                txtStrength.text = "Kuat Tone: \$p%"
                 updateCamera()
             }
             override fun onStartTrackingTouch(sb: SeekBar?) {}
@@ -299,7 +308,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<SeekBar>(R.id.seekIso).setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
                 currentIso = p
-                txtIso.text = "ISO: $p"
+                txtIso.text = "ISO: \$p"
                 updateCamera()
             }
             override fun onStartTrackingTouch(sb: SeekBar?) {}
@@ -310,7 +319,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<SeekBar>(R.id.seekShutter).setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
                 currentShutterDiv = p
-                txtShutter.text = "Shutter: 1/${p}s"
+                txtShutter.text = "Shutter: 1/\${p}s"
                 updateCamera()
             }
             override fun onStartTrackingTouch(sb: SeekBar?) {}
@@ -321,7 +330,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<SeekBar>(R.id.seekWb).setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
                 currentKelvin = p
-                txtWb.text = "WB: ${p}K"
+                txtWb.text = "WB: \${p}K"
                 updateCamera()
             }
             override fun onStartTrackingTouch(sb: SeekBar?) {}
@@ -376,14 +385,15 @@ class MainActivity : AppCompatActivity() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         return when (keyCode) {
             KeyEvent.KEYCODE_VOLUME_UP,
+            KeyEvent.KEYCODE_VOLUME_DOWN,
             KeyEvent.KEYCODE_CAMERA,
             KeyEvent.KEYCODE_ENTER -> {
-                triggerPhotoWithTimer()
-                true
-            }
-            KeyEvent.KEYCODE_VOLUME_DOWN -> {
-                val btnRecord = findViewById<Button>(R.id.btnRecord)
-                if (!isRecording) startRecording(btnRecord) else stopRecording(btnRecord)
+                if (isBtVideoMode) {
+                    val btnRecord = findViewById<Button>(R.id.btnRecord)
+                    if (!isRecording) startRecording(btnRecord) else stopRecording(btnRecord)
+                } else {
+                    triggerPhotoWithTimer()
+                }
                 true
             }
             else -> super.onKeyDown(keyCode, event)
@@ -436,7 +446,7 @@ class MainActivity : AppCompatActivity() {
             }
             override fun onDisconnected(camera: CameraDevice) { camera.close() }
             override fun onError(camera: CameraDevice, error: Int) {
-                Toast.makeText(this@MainActivity, "Camera Error: $error", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, "Camera Error: \$error", Toast.LENGTH_SHORT).show()
             }
         }, backgroundHandler)
     }
@@ -476,13 +486,13 @@ class MainActivity : AppCompatActivity() {
             applyIspSettings(captureBuilder)
             session.capture(captureBuilder.build(), null, backgroundHandler)
         } catch (e: Exception) {
-            Toast.makeText(this, "Gagal memotret: ${e.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Gagal memotret: \${e.message}", Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun saveJpegToGallery(bytes: ByteArray) {
         val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, "DirectSensor_${System.currentTimeMillis()}.jpg")
+            put(MediaStore.Images.Media.DISPLAY_NAME, "DirectSensor_\${System.currentTimeMillis()}.jpg")
             put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
             put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/DirectSensor")
         }
@@ -606,7 +616,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun startRecording(btn: Button) {
         val values = ContentValues().apply {
-            put(MediaStore.Video.Media.DISPLAY_NAME, "DirectSensor_${System.currentTimeMillis()}.mp4")
+            put(MediaStore.Video.Media.DISPLAY_NAME, "DirectSensor_\${System.currentTimeMillis()}.mp4")
             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
             put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/DirectSensor")
         }
@@ -682,26 +692,4 @@ class MainActivity : AppCompatActivity() {
         backgroundThread = HandlerThread("CamBg").also { it.start() }
         backgroundHandler = Handler(backgroundThread!!.looper)
 
-        if (peakingMode != 3) {
-            focusPeakingOverlay.visibility = View.VISIBLE
-            focusPeakingOverlay.isPeakingEnabled = true
-        }
-
-        if (textureView.isAvailable) {
-            configureTransform(textureView.width, textureView.height)
-            checkPermissionsAndOpen()
-        }
-    }
-
-    override fun onPause() {
-        if (isRecording) {
-            stopRecording(findViewById(R.id.btnRecord))
-        }
-        cancelActiveTimer()
-        isProcessingPeaking = false
-        cameraDevice?.close()
-        imageReader?.close()
-        backgroundThread?.quitSafely()
-        super.onPause()
-    }
-}
+        if (peakingMode != 3)
