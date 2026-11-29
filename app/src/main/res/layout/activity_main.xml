@@ -8,6 +8,10 @@
         android:id="@+id/textureView"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
+    <com.indra.directsensor.FocusPeakingOverlay
+        android:id="@+id/focusPeakingOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 
     <!-- Bar Tombol Atas -->
     <HorizontalScrollView
@@ -32,6 +36,13 @@
                 android:text="LAYAR: VERTIKAL"
                 android:textSize="11sp" />
 
+            <Button
+                android:id="@+id/btnPeaking"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:layout_marginEnd="6dp"
+                android:text="PEAK: ON"
+                android:textSize="11sp" />
             <Button
                 android:id="@+id/btnFlip"
                 android:layout_width="wrap_content"
